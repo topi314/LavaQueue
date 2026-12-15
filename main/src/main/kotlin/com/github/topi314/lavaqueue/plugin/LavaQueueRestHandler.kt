@@ -13,7 +13,6 @@ import com.sedmelluq.discord.lavaplayer.track.AudioTrack
 import dev.arbjerg.lavalink.api.AudioPluginInfoModifier
 import dev.arbjerg.lavalink.api.ISocketServer
 import dev.arbjerg.lavalink.protocol.v4.Track
-import dev.arbjerg.lavalink.protocol.v4.Tracks
 import dev.arbjerg.lavalink.protocol.v4.ifPresent
 import lavalink.server.util.toTrack
 import org.springframework.http.HttpStatus
@@ -120,13 +119,19 @@ class LavaQueueRestHandler(
     }
 
     @GetMapping("/v4/sessions/{sessionId}/players/{guildId}/history")
-    fun getHistory(@PathVariable sessionId: String, @PathVariable guildId: Long): Tracks {
-        return Tracks(lavaQueuePlugin.getQueue(socketContext(socketServer, sessionId), guildId).history.get().map {
+    fun getHistory(@PathVariable sessionId: String, @PathVariable guildId: Long): List<Track> {
+        return lavaQueuePlugin.getQueue(socketContext(socketServer, sessionId), guildId).history.get().map {
             it.toTrack(
                 playerManager,
                 pluginInfoModifiers
             )
-        })
+        }
+    }
+
+    @DeleteMapping("/v4/sessions/{sessionId}/players/{guildId}/history")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteHistory(@PathVariable sessionId: String, @PathVariable guildId: Long) {
+        lavaQueuePlugin.getQueue(socketContext(socketServer, sessionId), guildId).history.clear()
     }
 
     @GetMapping("/v4/sessions/{sessionId}/players/{guildId}/history/{index}")
