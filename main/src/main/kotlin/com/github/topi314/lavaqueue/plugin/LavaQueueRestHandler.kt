@@ -67,6 +67,12 @@ class LavaQueueRestHandler(
         return track.toTrack(playerManager, pluginInfoModifiers)
     }
 
+    @PostMapping("/v4/sessions/{sessionId}/players/{guildId}/queue/shuffle")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun postQueueShuffle(@PathVariable sessionId: String, @PathVariable guildId: Long) {
+        lavaQueuePlugin.getQueue(socketContext(socketServer, sessionId), guildId).tracks.shuffle()
+    }
+
     @PostMapping("/v4/sessions/{sessionId}/players/{guildId}/queue/tracks")
     fun postQueueTracks(@PathVariable sessionId: String, @PathVariable guildId: Long, @RequestBody tracks: QueueTracks): Track {
         val queue = lavaQueuePlugin.getQueue(socketContext(socketServer, sessionId), guildId)
