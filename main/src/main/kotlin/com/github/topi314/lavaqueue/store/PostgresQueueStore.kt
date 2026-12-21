@@ -4,10 +4,13 @@ import com.github.topi314.lavaqueue.plugin.LavaQueueConfig
 import com.github.topi314.lavaqueue.protocol.Queue
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import kotlinx.serialization.json.*
 import org.postgresql.ds.PGSimpleDataSource
+import java.time.Duration
 
-class PostgresQueueStore(config: LavaQueueConfig.StorageConfig) : QueueStore {
+class PostgresQueueStore(
+    config: LavaQueueConfig.PostgresConfig,
+    private val ttl: Duration,
+) : QueueStore {
 
     private val dataSource = HikariDataSource(HikariConfig().apply {
         poolName = "lavaqueue"
@@ -63,7 +66,7 @@ class PostgresQueueStore(config: LavaQueueConfig.StorageConfig) : QueueStore {
                         mode = Queue.Mode.valueOf(rs.getString("mode")),
                         tracks = decodeTracks(rs.getString("tracks")),
                         history = decodeTracks(rs.getString("history")),
-                        userData = Json.parseToJsonElement(rs.getString("user_data")).jsonObject,
+                        userData = decodeUserData(rs.getString("user_data")),
                     )
                 }
             }
@@ -108,10 +111,10 @@ class PostgresQueueStore(config: LavaQueueConfig.StorageConfig) : QueueStore {
         }
     }
 
-    override fun deleteOlderThan(seconds: Long): Int {
+    override fun deleteExpired(): Int {
         dataSource.connection.use { conn ->
             conn.prepareStatement("DELETE FROM lavaqueue_queues WHERE updated_at < now() - (? * interval '1 second')").use { stmt ->
-                stmt.setLong(1, seconds)
+                stmt.setLong(1, ttl.seconds)
                 return stmt.executeUpdate()
             }
         }
@@ -119,22 +122,5 @@ class PostgresQueueStore(config: LavaQueueConfig.StorageConfig) : QueueStore {
 
     override fun close() {
         dataSource.close()
-    }
-
-    private fun encodeTracks(tracks: List<StoredTrack>) = buildJsonArray {
-        tracks.forEach { track ->
-            addJsonObject {
-                put("encoded", track.encoded)
-                track.userData?.let { put("userData", it) }
-            }
-        }
-    }.toString()
-
-    private fun decodeTracks(json: String) = Json.parseToJsonElement(json).jsonArray.map {
-        val obj = it.jsonObject
-        StoredTrack(
-            encoded = obj.getValue("encoded").jsonPrimitive.content,
-            userData = obj["userData"]?.jsonObject,
-        )
     }
 }

@@ -11,20 +11,37 @@ class LavaQueueConfig {
     var historyLimit: Int = 100
     var storage: StorageConfig = StorageConfig()
 
-    class StorageConfig {
-        /** Persist queues to Postgres so they survive a node restart or failover. */
-        var enabled: Boolean = false
+    enum class StorageType {
+        NONE,
+        POSTGRES,
+        REDIS,
+    }
 
+    class StorageConfig {
+        /** Where to persist queues so they survive a node restart or failover. */
+        var type: StorageType = StorageType.NONE
+
+        /** How often changed queues are written to storage. */
+        var flushInterval: Duration = Duration.ofSeconds(1)
+
+        /** Stored queues not updated for this long are deleted. Zero disables expiry. */
+        var ttl: Duration = Duration.ofDays(7)
+
+        var postgres: PostgresConfig = PostgresConfig()
+        var redis: RedisConfig = RedisConfig()
+    }
+
+    class PostgresConfig {
         /** JDBC url, e.g. jdbc:postgresql://localhost:5432/lavaqueue */
         var url: String = ""
         var username: String? = null
         var password: String? = null
         var maxPoolSize: Int = 4
+    }
 
-        /** How often changed queues are written to the database. */
-        var flushInterval: Duration = Duration.ofSeconds(1)
-
-        /** Stored queues not updated for this long are deleted. Zero disables cleanup. */
-        var ttl: Duration = Duration.ofDays(7)
+    class RedisConfig {
+        /** Redis uri, e.g. redis://localhost:6379/0 or rediss://user:password@host:6380/0 */
+        var uri: String = "redis://localhost:6379"
+        var keyPrefix: String = "lavaqueue"
     }
 }

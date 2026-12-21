@@ -119,7 +119,7 @@ class QueuePersistence(
 
     private fun cleanup() {
         try {
-            val deleted = store.deleteOlderThan(config.ttl.seconds)
+            val deleted = store.deleteExpired()
             if (deleted > 0) {
                 log.info("Deleted {} queues not updated in {}", deleted, config.ttl)
             }

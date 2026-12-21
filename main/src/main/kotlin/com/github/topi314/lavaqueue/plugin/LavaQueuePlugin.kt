@@ -3,6 +3,7 @@ package com.github.topi314.lavaqueue.plugin
 import com.github.topi314.lavaqueue.Queue
 import com.github.topi314.lavaqueue.store.PostgresQueueStore
 import com.github.topi314.lavaqueue.store.QueuePersistence
+import com.github.topi314.lavaqueue.store.RedisQueueStore
 import com.sedmelluq.discord.lavaplayer.player.AudioPlayerManager
 import dev.arbjerg.lavalink.api.IPlayer
 import dev.arbjerg.lavalink.api.ISocketContext
@@ -21,12 +22,14 @@ class LavaQueuePlugin(
 
     private val queues = ConcurrentHashMap<String, ConcurrentHashMap<Long, Queue>>()
 
-    private val persistence = if (config.storage.enabled) {
-        QueuePersistence(config.storage, playerManager, PostgresQueueStore(config.storage)) {
+    private val persistence = when (config.storage.type) {
+        LavaQueueConfig.StorageType.NONE -> null
+        LavaQueueConfig.StorageType.POSTGRES -> PostgresQueueStore(config.storage.postgres, config.storage.ttl)
+        LavaQueueConfig.StorageType.REDIS -> RedisQueueStore(config.storage.redis, config.storage.ttl)
+    }?.let { store ->
+        QueuePersistence(config.storage, playerManager, store) {
             queues.values.flatMap { it.values }
         }
-    } else {
-        null
     }
 
     override fun onWebSocketOpen(context: ISocketContext, resumed: Boolean) {
