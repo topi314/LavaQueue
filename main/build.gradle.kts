@@ -21,6 +21,12 @@ kotlin {
 dependencies {
     implementation(projects.protocol)
     compileOnly(libs.lavalink.server)
+
+    // slf4j is provided by Lavalink
+    implementation(libs.hikaricp) {
+        exclude(group = "org.slf4j")
+    }
+    implementation(libs.postgresql)
 }
 
 publishing {

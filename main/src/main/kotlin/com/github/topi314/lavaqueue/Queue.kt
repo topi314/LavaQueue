@@ -9,20 +9,43 @@ import com.sedmelluq.discord.lavaplayer.track.AudioTrackEndReason
 import dev.arbjerg.lavalink.api.IPlayer
 import dev.arbjerg.lavalink.api.ISocketContext
 import kotlinx.serialization.json.JsonObject
+import java.util.concurrent.atomic.AtomicBoolean
 
 class Queue(
-    private val context: ISocketContext,
-    val player: IPlayer
+    val context: ISocketContext,
+    val player: IPlayer,
+    private val historyLimit: Int,
 ) : AudioEventAdapter() {
 
     init {
         player.audioPlayer.addListener(this)
     }
 
+    private val dirty = AtomicBoolean(false)
+
+    /** Set once the player is destroyed, so the persistence layer stops writing this queue. */
+    @Volatile
+    var destroyed = false
+
     var mode = Queue.Mode.NORMAL
-    val tracks = TrackQueue()
-    val history = TrackQueue()
+        set(value) {
+            field = value
+            markDirty()
+        }
+    val tracks = TrackQueue(::markDirty)
+    val history = TrackQueue(::markDirty)
     var userData = JsonObject(emptyMap())
+        set(value) {
+            field = value
+            markDirty()
+        }
+
+    fun markDirty() {
+        dirty.set(true)
+    }
+
+    /** Returns whether the queue changed since the last call, and resets the flag. */
+    fun consumeDirty(): Boolean = dirty.getAndSet(false)
 
     fun next(count: Int = 1): AudioTrack? {
         val track = tracks.removeNext(count) ?: return null
@@ -39,6 +62,7 @@ class Queue(
 
     override fun onTrackEnd(unused: AudioPlayer, track: AudioTrack, endReason: AudioTrackEndReason) {
         history.add(track.makeClone())
+        history.keepLast(historyLimit)
         if (endReason.mayStartNext) {
             val nextTrack = when (mode) {
                 Queue.Mode.NORMAL -> next()

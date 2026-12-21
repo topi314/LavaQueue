@@ -16,6 +16,9 @@ dependencyResolutionManagement {
 
             library("lavaplayer", "dev.arbjerg", "lavaplayer").versionRef("lavaplayer")
 
+            library("hikaricp", "com.zaxxer", "HikariCP").version("5.1.0")
+            library("postgresql", "org.postgresql", "postgresql").version("42.7.4")
+
             plugin("lavalink", "dev.arbjerg.lavalink.gradle-plugin").version("1.0.14")
             plugin("kotlin-jvm", "org.jetbrains.kotlin.jvm").versionRef("kotlin")
             plugin("kotlin-multiplatform", "org.jetbrains.kotlin.multiplatform").versionRef("kotlin")
