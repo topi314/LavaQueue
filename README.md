@@ -24,12 +24,60 @@ Or download the `LavaQueue.jar` artifact from a [Publish workflow](https://githu
 ## How it works
 
 Each player gets its own queue. The queue is created together with the player and goes away when the player is destroyed or the session ends.
+With [storage](#storage) set up, the queue is saved and comes back instead.
 
 When a track ends with a reason that allows starting the next one (`finished` or `loadFailed`), the plugin:
 
-1. adds the ended track to the history
+1. adds the ended track to the history and drops the oldest ones above `historyLimit`
 2. plays the next track depending on the [mode](#queue-mode)
 3. sends a [`QueueEndEvent`](#queueendevent) if there is no next track
+
+## Configuration
+
+```yaml
+plugins:
+  lavaqueue:
+    historyLimit: 100 # max tracks kept in the history, 0 for no limit
+    storage:
+      type: none # none, postgres or redis
+      flushInterval: 1s # how often changed queues are saved
+      ttl: 7d # saved queues not updated for this long are deleted, 0 to keep them forever
+      postgres:
+        url: "jdbc:postgresql://localhost:5432/lavaqueue"
+        username: "lavaqueue"
+        password: "..."
+        maxPoolSize: 4
+      redis:
+        uri: "redis://localhost:6379/0" # use rediss:// for TLS, credentials go in the uri
+        keyPrefix: "lavaqueue"
+```
+
+### Storage
+
+Without storage, queues only live in memory and are lost when Lavalink stops or crashes.
+With storage, the plugin saves every queue so it survives a restart, or a move to another Lavalink node that uses the same database.
+
+- **What is saved:** the upcoming tracks, the history, the mode and the user data of the queue and its tracks.
+  The track that is currently playing and its position are not saved, Lavalink doesn't keep those either.
+- **How it's keyed:** by bot user id and guild id, not by session id, since a new session gets a new id.
+- **When it's saved:** changed queues are written every `flushInterval`, so a crash can lose the last changes.
+- **When it comes back:** when your client creates the player for that guild again, on any node using the same storage.
+  The queue is there before you start playing, so continue playback like you normally would after a reconnect.
+- **When it's deleted:** when your client destroys the player while its websocket is connected, or after `ttl` without changes.
+  A closed websocket, a session that wasn't resumed in time or a stopped Lavalink keep the saved queue.
+
+If a node that lost its queue to another node later destroys its player, the saved queue stays: only the session that saved it last can delete it.
+
+Lavalink doesn't start if storage is set up and the database can't be reached.
+
+#### Postgres
+
+The plugin creates its `lavaqueue_queues` table on startup, so the user needs permission to create tables.
+Expired queues are deleted once an hour.
+
+#### Redis
+
+Each queue is a hash at `<keyPrefix>:queue:<userId>:<guildId>`. Redis deletes expired queues by itself.
 
 ## API
 
